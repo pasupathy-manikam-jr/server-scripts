@@ -209,7 +209,8 @@ audit_app() {
     sig "Authorization denials" 'AuthorizationException|action is unauthorized|AccessDeniedHttpException' note
     sig "Database connection failures (database unreachable / too many connections)" 'SQLSTATE\[HY000\] \[(1040|1045|2002|2006)\]|Too many connections|server has gone away|Connection (refused|timed out)' warn
     sig "PHP memory or time limit exhausted" 'Allowed memory size|Maximum execution time' warn
-    sig "Disk full / write failures" 'No space left on device|failed to open stream: Permission denied' warn
+    sig "Disk full" 'No space left on device|Disk quota exceeded' warn
+    sig "File write permission denied" 'failed to open stream: Permission denied' warn
 
     # secrets written into logs (count only, values are never printed); api_log* is skipped (it logs generated initial passwords on purpose)
     n=$(find "$logdir" -type f -name '*.log' ! -name 'api_log*' "${NEWER[@]}" -print0 2>/dev/null \
