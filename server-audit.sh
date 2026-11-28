@@ -315,6 +315,14 @@ audit_app() {
   if have git && [ -d "$app/.git" ]; then
     GIT_OPTIONAL_LOCKS=0 git -c safe.directory="$app" -C "$app" status --porcelain 2>/dev/null > "$TMP/f7"
     apply_ignore "$TMP/f7"
+    # an .htaccess whose only difference is the control panel's own blocks (PHP handler, PHP ini) is expected:
+    # the panel writes them on the server, and deploy tools read the handler line to pick the PHP version
+    panel_strip() { sed -e '/# php -- BEGIN cPanel-generated handler/,/# php -- END cPanel-generated handler/d' \
+                        -e '/# BEGIN cPanel-generated php ini directives/,/# END cPanel-generated php ini directives/d' | grep -v '^[[:space:]]*$'; }
+    grep -E '^ M .*\.htaccess$' "$TMP/f7" | cut -c4- | while IFS= read -r p; do
+      if diff -q <(git -c safe.directory="$app" -C "$app" show "HEAD:$p" 2>/dev/null | panel_strip) <(panel_strip < "$app/$p") >/dev/null; then echo " M $p"; fi
+    done > "$TMP/f7p"
+    if [ -s "$TMP/f7p" ]; then { grep -vxFf "$TMP/f7p" "$TMP/f7" || true; } > "$TMP/f7x"; mv "$TMP/f7x" "$TMP/f7"; fi
     if [ -s "$TMP/f7" ]; then
       warn "$(wc -l < "$TMP/f7") file(s) differ from the last git pull (M = edited on the server, ?? = not in git) - commit them or remove them:"
       head -n 20 "$TMP/f7" | indent
