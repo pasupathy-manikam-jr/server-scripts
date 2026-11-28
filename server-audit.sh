@@ -526,8 +526,14 @@ if [ $IS_ROOT -eq 1 ]; then
       grep -aE 'Failed password|Invalid user' "$TMP/sec" | grep -oE 'from [0-9a-fA-F:.]+' | awk '{print $2}' | top 5 | indent
     else ok "SSH: no failed logins ($WLABEL)"; fi
     grep -aE 'sshd.*Accepted (password|publickey)' "$TMP/sec" | awk '{for(i=1;i<=NF;i++) if($i=="for") print $(i+1), "from", $(i+3), "via", $(i-1)}' | top 10 > "$TMP/acc_ssh"
+    if [ -n "${KNOWN_IPS:-}" ] && [ -s "$TMP/acc_ssh" ]; then   # logins from your own IPs are not news
+      tr ' ' '\n' <<< "$KNOWN_IPS" | grep . > "$TMP/kip"
+      grep -vwFf "$TMP/kip" "$TMP/acc_ssh" > "$TMP/acc_ssh_u" || true
+      [ -s "$TMP/acc_ssh_u" ] || ok "SSH logins only from KNOWN_IPS"
+      mv "$TMP/acc_ssh_u" "$TMP/acc_ssh"
+    fi
     if [ -s "$TMP/acc_ssh" ]; then
-      warn "SUCCESSFUL SSH logins ($WLABEL) - confirm every user and IP is yours (count, user, IP, method):"; indent < "$TMP/acc_ssh"
+      warn "SUCCESSFUL SSH logins ($WLABEL)${KNOWN_IPS:+ from IPs not in KNOWN_IPS} - confirm every user and IP is yours (count, user, IP, method):"; indent < "$TMP/acc_ssh"
     fi
   else note "SSH auth log not found (journal-only system: journalctl -u sshd)"; fi
 
